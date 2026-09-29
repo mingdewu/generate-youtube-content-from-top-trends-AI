@@ -1,0 +1,886 @@
+{
+  "name": "AI-generate-youtube-content-from-top-trends_v1.0",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9 * * *"
+            }
+          ]
+        }
+      },
+      "id": "8d19ea11-cf67-4636-b61b-629997e36e69",
+      "name": "Daily Trend Research Run",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -16,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "6b1ebebd-e49a-4e15-82ab-28244f1f1c1d",
+              "name": "nicheOne",
+              "value": "travel",
+              "type": "string"
+            },
+            {
+              "id": "0e1e5f93-bc2c-4c0f-b6e3-cee04f799d13",
+              "name": "nicheTwo",
+              "value": "tokyo",
+              "type": "string"
+            },
+            {
+              "id": "9d930d36-2416-4aa9-9b8f-5cc1e248da01",
+              "name": "language",
+              "value": "zh-CN",
+              "type": "string"
+            },
+            {
+              "id": "0df5547e-8598-46d0-bb42-8508d67df138",
+              "name": "targetDuration",
+              "value": "5-10 minutes",
+              "type": "string"
+            },
+            {
+              "id": "9a489395-791b-4610-9c05-58331385f0e0",
+              "name": "minimumScriptCharacters",
+              "value": 1800,
+              "type": "number"
+            },
+            {
+              "id": "3ae661af-7f8e-47df-a9de-2b4b46418dd7",
+              "name": "targetScriptCharacters",
+              "value": 2500,
+              "type": "number"
+            },
+            {
+              "id": "3b5cfbb8-d8e9-45c1-b4bf-65719a355243",
+              "name": "maximumScriptCharacters",
+              "value": 3200,
+              "type": "number"
+            },
+            {
+              "id": "4cf2cc9e-ef04-4e1a-9f31-642496ae3d3f",
+              "name": "maxExpansionAttempts",
+              "value": 3,
+              "type": "number"
+            },
+            {
+              "id": "5a728ca8-112b-4adc-8950-5cb4308b4f57",
+              "name": "telegram_chat_id",
+              "value": "7470192829",
+              "type": "string"
+            },
+            {
+              "id": "2cc806f5-cdf6-4576-b98e-d19c0a84b21f",
+              "name": "weaviateCollection",
+              "value": "mingdecluster",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "10252628-0a4d-4358-b577-81d8cdbf7078",
+      "name": "Channel & Script Configuration",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        192,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=https://news.google.com/rss/search?q={{ encodeURIComponent($('Channel & Script Configuration').item.json.nicheOne + ' when:7d') }}&hl=en-US&gl=US&ceid=US:en",
+        "options": {}
+      },
+      "id": "9b80355c-8a0c-4859-b97c-f33e6f1536b2",
+      "name": "Read Travel Trend Feed",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        432,
+        176
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=https://news.google.com/rss/search?q={{ encodeURIComponent($('Channel & Script Configuration').item.json.nicheTwo + ' when:7d') }}&hl=en-US&gl=US&ceid=US:en",
+        "options": {}
+      },
+      "id": "8d5139bc-93b0-46c7-9745-60863da6b7d5",
+      "name": "Read Tokyo Trend Feed",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        432,
+        400
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "c399cb1e-d69a-4030-9a58-ad4eb74b6eed",
+      "name": "Merge Trend Feeds",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        672,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const config = $('Channel & Script Configuration').item.json;\nconst seen = new Set();\nconst candidates = items.map((item) => ({ title: String(item.json.title || '').trim(), link: item.json.link || item.json.guid || '', publishedAt: item.json.isoDate || item.json.pubDate || '', summary: String(item.json.contentSnippet || item.json.content || '').replace(/<[^>]*>/g, ' ').replace(/\\s+/g, ' ').trim() })).filter((item) => item.title && item.link).filter((item) => { const key = item.title.toLowerCase(); if (seen.has(key)) return false; seen.add(key); return true; }).sort((a, b) => Date.parse(b.publishedAt || 0) - Date.parse(a.publishedAt || 0));\nif (!candidates.length) throw new Error('No trend candidates were returned. Check the RSS feeds or update the configured niches.');\nconst trend = candidates[0];\nreturn [{ json: { ...config, trend, sourceCandidates: candidates.slice(0, 10), dedupeKey: trend.title.toLowerCase().replace(/[^a-z0-9\\u4e00-\\u9fff]+/gi, '-').replace(/(^-|-$)/g, '') } }];"
+      },
+      "id": "62661d6d-84eb-4f6c-a8bc-6bd6f82f6a38",
+      "name": "Normalize & Select Trend",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        912,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const { trend, sourceCandidates, targetDuration, targetScriptCharacters, nicheOne, nicheTwo } = $json;\nconst sources = [trend, ...sourceCandidates.filter((source) => source.link !== trend.link).slice(0, 4)];\nconst prompt = `你是一名严谨的中文 YouTube 旅行频道编导。请基于下列近期趋势，创作一个适合 ${targetDuration} 视频的完整中文口播文案。频道主题为 ${nicheOne} 和 ${nicheTwo}。\\n\\n趋势主题：${trend.title}\\n趋势摘要：${trend.summary}\\n资料来源：\\n${sources.map((source, index) => `${index + 1}. ${source.title}\\n${source.summary}\\n${source.link}`).join('\\n\\n')}\\n\\n硬性要求：\\n1. script 正文必须是约 ${targetScriptCharacters} 个中文字符，允许范围 2200–3000 字；不要只写摘要或提纲。\\n2. 内容必须包含：20秒开场 Hook、趋势背景、至少3个主体章节、具体旅行建议、风险/注意事项、总结和 CTA。\\n3. 仅使用来源中能够支持的事实；不确定、会变动或无法证实的内容必须在 fact_check_notes 中说明，不能编造价格、开放时间、法规、排名或具体数字。\\n4. 这是原创脚本，禁止复制其他创作者的文字、标题或叙述结构。\\n5. 口播正文使用自然简体中文，加入自然转场，不要用项目符号代替正文。\\n6. 只返回一个合法 JSON 对象，不要 Markdown 代码块。\\n\\n返回字段：{\\n  \"title\": \"不超过90字符的中文标题\",\\n  \"description\": \"适合 YouTube 的中文描述，包含来源链接和相关标签\",\\n  \"tags\": [\"标签\"],\\n  \"hook\": \"开场钩子\",\\n  \"outline\": [{\"section\":\"章节名\",\"purpose\":\"章节目的\"}],\\n  \"script\": \"完整中文口播文案，必须达到字数要求\",\\n  \"fact_check_notes\": \"事实核查和局限说明\",\\n  \"source_urls\": [\"https://...\"],\\n  \"estimated_duration_minutes\": 8\\n}`;\nreturn [{ json: { ...$json, scriptPrompt: prompt } }];"
+      },
+      "id": "11f62649-5bfb-47e3-9f04-4b9ee44a7b71",
+      "name": "Build Long-form Script Prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1152,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.scriptPrompt }}",
+        "batching": {}
+      },
+      "id": "903c5b62-649c-463f-881f-8fe3f3460c1a",
+      "name": "Generate Initial Long-form Script",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.7,
+      "position": [
+        1392,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "8e6aad20-0c24-4826-ab5a-0a7dbb77d94a",
+      "name": "OpenAI Script Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1,
+      "position": [
+        1392,
+        528
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "IKUWROT1kWyCfEJC",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const original = $('Build Long-form Script Prompt').item.json;\nconst raw = String($json.text ?? $json.output ?? $json.response ?? '').trim();\nconst cleaned = raw.replace(/^```(?:json)?\\s*/i, '').replace(/\\s*```$/i, '').trim();\nlet pkg;\ntry { pkg = JSON.parse(cleaned); } catch (error) { throw new Error(`Initial script model did not return valid JSON: ${error.message}`); }\nfor (const field of ['title','description','hook','outline','script','fact_check_notes','source_urls','estimated_duration_minutes']) { if (pkg[field] === undefined || pkg[field] === null || pkg[field] === '') throw new Error(`Initial script package is missing required field: ${field}`); }\nif (!Array.isArray(pkg.outline) || !Array.isArray(pkg.source_urls)) throw new Error('outline and source_urls must both be arrays.');\nconst script = String(pkg.script).trim();\nreturn [{ json: { ...original, scriptPackage: pkg, script, scriptCharacters: script.length, expansionAttempt: 0 } }];"
+      },
+      "id": "b3730160-1e1a-4d5e-942c-cdb3dc709ba3",
+      "name": "Parse Initial Script",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2032,
+        272
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const pkg = $json.scriptPackage;\nconst script = String($json.script || pkg?.script || '').trim();\nconst min = Number($json.minimumScriptCharacters || 1800);\nif (!pkg || !script) throw new Error('No valid script package was produced.');\nif (script.length < min) throw new Error(`Generated script is still too short after ${$json.expansionAttempt || 0} expansion attempts (${script.length} characters; minimum ${min}).`);\nif (!Array.isArray(pkg.outline) || pkg.outline.length < 4) throw new Error('The final script must contain at least four outline sections.');\nif (!Array.isArray(pkg.source_urls) || pkg.source_urls.length === 0) throw new Error('The final script must contain at least one source URL.');\nconst trend = $json.trend;\nconst generatedAt = new Date().toISOString();\nconst summary = ['YouTube long-form script', `Title: ${pkg.title}`, `Trend: ${trend.title}`, `Duration target: ${$json.targetDuration}`, `Script characters: ${script.length}`, `Expansion attempts: ${$json.expansionAttempt || 0}`, `Hook: ${pkg.hook}`, `Outline: ${JSON.stringify(pkg.outline)}`, '', script, '', `Fact-check notes: ${pkg.fact_check_notes}`, `Sources: ${pkg.source_urls.join(' | ')}`].join('\\n');\nreturn [{ json: { summary, title: pkg.title, description: pkg.description, tags: Array.isArray(pkg.tags) ? pkg.tags : [], hook: pkg.hook, outline: pkg.outline, script, trend_title: trend.title, trend_url: trend.link, language: $json.language, target_duration: $json.targetDuration, dedupe_key: $json.dedupeKey, source_urls: pkg.source_urls, fact_check_notes: pkg.fact_check_notes, content_type: 'youtube_long_form_script', generated_at: generatedAt, estimated_duration_minutes: pkg.estimated_duration_minutes, script_characters: script.length, expansion_attempts: $json.expansionAttempt || 0 } }];"
+      },
+      "id": "0096032f-8edb-430f-b2d7-4879f3848d04",
+      "name": "Final Script Validation & Prepare Document",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3248,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "jsonMode": "expressionData",
+        "jsonData": "={{ $('Final Script Validation & Prepare Document').item.json.summary }}",
+        "options": {
+          "metadata": {
+            "metadataValues": [
+              {
+                "name": "content_type",
+                "value": "={{ $('Final Script Validation & Prepare Document').item.json.content_type }}"
+              },
+              {
+                "name": "title",
+                "value": "={{ $('Final Script Validation & Prepare Document').item.json.title }}"
+              },
+              {
+                "name": "trend_title",
+                "value": "={{ $('Final Script Validation & Prepare Document').item.json.trend_title }}"
+              },
+              {
+                "name": "trend_url",
+                "value": "={{ $('Final Script Validation & Prepare Document').item.json.trend_url }}"
+              },
+              {
+                "name": "dedupe_key",
+                "value": "={{ $('Final Script Validation & Prepare Document').item.json.dedupe_key }}"
+              },
+              {
+                "name": "language",
+                "value": "={{ $('Final Script Validation & Prepare Document').item.json.language }}"
+              },
+              {
+                "name": "target_duration",
+                "value": "={{ $('Final Script Validation & Prepare Document').item.json.target_duration }}"
+              },
+              {
+                "name": "script_characters",
+                "value": "={{ $('Final Script Validation & Prepare Document').item.json.script_characters }}"
+              },
+              {
+                "name": "expansion_attempts",
+                "value": "={{ $('Final Script Validation & Prepare Document').item.json.expansion_attempts }}"
+              },
+              {
+                "name": "generated_at",
+                "value": "={{ $('Final Script Validation & Prepare Document').item.json.generated_at }}"
+              },
+              {
+                "name": "source_urls",
+                "value": "={{ JSON.stringify($('Final Script Validation & Prepare Document').item.json.source_urls) }}"
+              },
+              {
+                "name": "fact_check_notes",
+                "value": "={{ $('Final Script Validation & Prepare Document').item.json.fact_check_notes }}"
+              }
+            ]
+          }
+        }
+      },
+      "id": "807a28aa-e53e-4354-8581-e13c9b12825f",
+      "name": "Load Script Document",
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1,
+      "position": [
+        3808,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "chunkSize": 1200,
+        "chunkOverlap": 180,
+        "options": {}
+      },
+      "id": "23697e56-1c49-48ef-8f8b-1290f7d48051",
+      "name": "Split Long Script for Vector Storage",
+      "type": "@n8n/n8n-nodes-langchain.textSplitterRecursiveCharacterTextSplitter",
+      "typeVersion": 1,
+      "position": [
+        3808,
+        656
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "insert",
+        "weaviateCollection": {
+          "__rl": true,
+          "mode": "id",
+          "value": "mingdecluster"
+        },
+        "options": {
+          "textKey": "summary"
+        }
+      },
+      "id": "a01ad42e-d135-4388-9771-349f660deaaa",
+      "name": "Store Script in Weaviate",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreWeaviate",
+      "typeVersion": 1.2,
+      "position": [
+        3728,
+        288
+      ],
+      "credentials": {
+        "weaviateApi": {
+          "id": "nBYwuJEdsIzEZjZR",
+          "name": "Weaviate Credentials account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Channel & Script Configuration').item.json.telegram_chat_id }}",
+        "text": "={{ $json.telegram_message }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "fa37f13f-40a4-46fc-bf00-64f3290e7cc2",
+      "name": "Notify Script Stored",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        4544,
+        288
+      ],
+      "webhookId": "95db0f68-d7b1-4be4-b3bb-e8024a47d633",
+      "credentials": {
+        "telegramApi": {
+          "id": "1GbD464WqsXmLdOy",
+          "name": "Research01_bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## Test phase: generate and store scripts only\\nGenerates a 5–10 minute Chinese YouTube script from recent travel/Tokyo trends. If the initial script is under 1800 Chinese characters, it is automatically expanded up to two times. Only a final script passing validation is stored in Weaviate `mingdecluster`.\\n\\nNo video rendering, TTS, image generation, YouTube upload, or publishing nodes are included. Workflow is disabled by default.",
+        "width": 1550
+      },
+      "id": "780528f6-9e6d-42d9-80de-0b85d6c96efc",
+      "name": "Workflow Scope",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -48
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Length policy\\n- Minimum: 1800 Chinese characters\\n- Target: 2500 Chinese characters\\n- Maximum reference: 3200 Chinese characters\\n- Automatic expansion: maximum 2 attempts\\n\\nShort outputs are not stored. If two expansions still cannot reach the minimum, the workflow fails clearly so the original output can be inspected.",
+        "height": 180,
+        "width": 1240
+      },
+      "id": "c1f3d5bf-dccd-4720-af59-75c1773f86c3",
+      "name": "Length & Retry Policy",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2064,
+        784
+      ]
+    },
+    {
+      "parameters": {},
+      "type": "@n8n/n8n-nodes-langchain.embeddingsGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        3632,
+        496
+      ],
+      "id": "06fe3b49-3777-4e6e-b975-6ba215506135",
+      "name": "Embeddings Google Gemini",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "et0wxjF3LfjSyoF6",
+          "name": "Google Gemini(PaLM) Api account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const pkg = $json.scriptPackage;\nconst currentLength = Number($json.scriptCharacters || 0);\nconst minimumLength = Number($json.minimumScriptCharacters || 1800);\nconst targetLength = Number($json.targetScriptCharacters || 2500);\nconst nextAttempt = Number($json.expansionAttempt || 0) + 1;\nif (!pkg || !pkg.script) throw new Error('No script package available for expansion.');\nconst missing = Math.max(0, targetLength - currentLength);\nconst expansionPrompt = `请扩写下面的中文 YouTube 长视频口播文案。当前正文${currentLength}字，最低${minimumLength}字，目标${targetLength}字，建议新增约${missing}字，这是第${nextAttempt}次扩写。\n要求：只扩写script字段；保留原有事实、来源、标题和核心观点；只能根据已有资料扩展；不得编造价格、时间、排名、政策或未经验证数字；补充背景、实际影响、建议、限制和自然转场；不要重复；不要生成视频、图片、配音或字幕说明；只返回合法JSON，不要Markdown代码块；字段必须保持title、description、tags、hook、outline、script、fact_check_notes、source_urls、estimated_duration_minutes。\n原始JSON：${JSON.stringify(pkg)}`;\nreturn [{ json: { ...$json, expansionPrompt, expansionAttempt: nextAttempt } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2256,
+        96
+      ],
+      "id": "86a7b196-5395-4b31-bd6d-64a26fb6d5b9",
+      "name": "Build Expansion Prompt"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.expansionPrompt }}",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        2432,
+        96
+      ],
+      "id": "cb8559c1-3d1f-46b3-8e1f-f9f01c3298ab",
+      "name": "Expand Script"
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = String($json.text ?? $json.output ?? $json.response ?? '').trim();\nconst cleaned = raw.replace(/^```(?:json)?\\s*/i, '').replace(/\\s*```$/i, '').trim();\nlet pkg;\ntry { pkg = JSON.parse(cleaned); } catch (error) { throw new Error(`Expanded script is not valid JSON: ${error.message}`); }\nfor (const field of ['title','description','hook','outline','script','fact_check_notes','source_urls','estimated_duration_minutes']) {\n  if (pkg[field] === undefined || pkg[field] === null || pkg[field] === '') throw new Error(`Expanded script is missing required field: ${field}`);\n}\nif (!Array.isArray(pkg.outline) || !Array.isArray(pkg.source_urls)) throw new Error('Expanded outline and source_urls must be arrays.');\nconst script = String(pkg.script).trim();\nconst previous = $('Build Expansion Prompt').item.json;\nreturn [{ json: { ...previous, scriptPackage: pkg, script, scriptCharacters: script.length, expansionAttempt: Number(previous.expansionAttempt || 0) } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2736,
+        96
+      ],
+      "id": "b2343905-c070-4e22-8c27-d6e262519971",
+      "name": "Parse Expanded Script"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        2432,
+        -48
+      ],
+      "id": "ded4cc54-abdf-4eb5-b9fd-788865269a94",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "et0wxjF3LfjSyoF6",
+          "name": "Google Gemini(PaLM) Api account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "script-length-too-short",
+              "operator": {
+                "type": "number",
+                "operation": "lt"
+              },
+              "leftValue": "={{ Number($json.scriptCharacters || 0) }}",
+              "rightValue": "={{ Number($json.minimumScriptCharacters || 1800) }}"
+            },
+            {
+              "id": "expansion-attempts-available",
+              "operator": {
+                "type": "number",
+                "operation": "lt"
+              },
+              "leftValue": "={{ Number($json.expansionAttempt || 0) }}",
+              "rightValue": "={{ Number($json.maxExpansionAttempts || 3) }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2880,
+        272
+      ],
+      "id": "50b8c143-5f1a-4c0b-a040-3aa1639cdf92",
+      "name": "Check Script Expansion"
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $('Final Script Validation & Prepare Document').item.json;\nif (!data.script) throw new Error('Final script is empty.');\nconst header = ['✅ YouTube 文案已生成并存入 Weaviate', '', `标题：${data.title}`, `趋势：${data.trend_title}`, `正文长度：${data.script_characters} 字`, `自动扩写次数：${data.expansion_attempts}`, `预计时长：${data.estimated_duration_minutes} 分钟`, '', '===== 完整文案 =====', ''].join('\\n');\nconst footer = ['', '===== 事实核查说明 =====', data.fact_check_notes || '无', '', '===== 来源 =====', ...(Array.isArray(data.source_urls) ? data.source_urls : [])].join('\\n');\nconst fullText = header + data.script + footer;\nconst maxLength = 3500;\nconst totalParts = Math.ceil(fullText.length / maxLength);\nreturn Array.from({ length: totalParts }, (_, index) => ({ json: { telegram_message: `第 ${index + 1}/${totalParts} 部分\\n\\n` + fullText.slice(index * maxLength, (index + 1) * maxLength) } }));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4176,
+        288
+      ],
+      "id": "1df958a2-7689-4644-8434-7bbb4baaf796",
+      "name": "Prepare Telegram Script Messages"
+    }
+  ],
+  "pinData": {
+    "Store Script in Weaviate": [
+      {
+        "json": {
+          "metadata": {
+            "source": "blob",
+            "blobType": "text/plain",
+            "loc": {
+              "lines": {
+                "from": 1,
+                "to": 14
+              }
+            },
+            "content_type": "youtube_long_form_script",
+            "title": "东京创纪录的连日降雨：游客该如何调整行程与预算？",
+            "trend_title": "Tokyo’s Longest Streak of Rain on Record Adds to Price Woes - Bloomberg.com",
+            "trend_url": "https://news.google.com/rss/articles/CBMirwFBVV95cUxPX1lwSWlicjQ4UzMzdU5zVUxoSHJiZk5TRHk2Q2lta3kxXzVQM0dtYjQwXzJMZV9xSDE3V3RfcmI4b3BJakpQOTJOdlNQSjNUeDlnZ3FtM3c0RDZuNU8tVzNfZm5zOU5yZ0JYODRDODVoX00yWm5DeFgtMU1wSzBBWXotU1dDMXhOUlY4Y1NCZmZtZWQ1ZWhwNGZock5HTmIwbXVhVHlydWNTWlpUSHZj?oc=5",
+            "dedupe_key": "tokyo-s-longest-streak-of-rain-on-record-adds-to-price-woes-bloomberg-com",
+            "language": "zh-CN",
+            "target_duration": "5-10 minutes",
+            "script_characters": 1852,
+            "expansion_attempts": 1,
+            "generated_at": "2026-09-29T11:21:31.270Z",
+            "source_urls": "[\"https://news.google.com/rss/articles/CBMirwFBVV95cUxPX1lwSWlicjQ4UzMzdU5zVUxoSHJiZk5TRHk2Q2lta3kxXzVQM0dtYjQwXzJMZV9xSDE3V3RfcmI4b3BJakpQOTJOdlNQSjNUeDlnZ3FtM3c0RDZuNU8tVzNfZm5zOU5yZ0JYODRDODVoX00yWm5DeFgtMU1wSzBBWXotU1dDMXhOUlY4Y1NCZmZtZWQ1ZWhwNGZock5HTmIwbXVhVHlydWNTWlpUSHZj?oc=5\",\"https://news.google.com/rss/articles/CBMitgFBVV95cUxNbndyRm8zRllXekJfSW11bk05Ykp2aW1HV2s0elMxVi1nRmp4NnN0MGM1VmJOVUpEYnVJYVJ3V2lRd2lpcVpWOXBjeXlUM0lGanhGaVdRNXhQckxQMDh5RmRMQjlWYlExX0ROVjNZYmRaaGRTRWNjRml0VXZKN01lZC0tbXZITzl1YTdPdHhEblFhT0QzcHYxTF9MRVk4dmNSS2ozMVJ5MUp2UkNlMzY4X3QtOUU1QQ?oc=5\"]",
+            "fact_check_notes": "直接来源支持的事实：1) Japan Today 报道中央东京出现了最长的连日降雨，报道中提到连续 34 天降雨（来源：Japan Today 链接）。2) Bloomberg 报道把东京创纪录的连续降雨与物价/价格压力的讨论联系在一起，指出降雨可能加剧与价格相关的问题（来源：Bloomberg 链接）。\n\n推断与建议的性质与局限：脚本中关于交通延误、景点受限、供应链受影响以及对旅行预算的具体影响，属于基于常识与旅行经验的合理推断，而非上述新闻对每一项具体影响的逐条统计或官方声明。关于具体的航班/列车停运、景点临时关闭、商品或服务价格具体数值、持续时长或政府发布的应对政策等，若没有来自权威部门或相关企业的即时公告，则为不确定信息，观众在做最终决策时应以当地交通公司、景点官网或政府公告为准。脚本避免使用未验证的具体数字或政策承诺，任何此类数据都需额外核实。"
+          },
+          "pageContent": "YouTube long-form script\nTitle: 东京创纪录的连日降雨：游客该如何调整行程与预算？\nTrend: Tokyo’s Longest Streak of Rain on Record Adds to Price Woes - Bloomberg.com\nDuration target: 5-10 minutes\nScript characters: 1852\nExpansion attempts: 1\nHook: 想象一下：连续一个多月的阴雨，把东京的街头从霓虹变成湿漉漉的水彩画；外出观光、购物，甚至简单的一杯咖啡，都可能被突如其来的雨写进行程——今天我们来聊聊这场创纪录的降雨，以及作为游客该怎么应对。\nOutline: [{\"section\":\"开场 Hook\",\"purpose\":\"用场景化语言吸引观众，点出主题与情感基调\"},{\"section\":\"趋势背景：发生了什么\",\"purpose\":\"说明东京创纪录连日降雨的核心事实与媒体报道的主要结论\"},{\"section\":\"主体一：对城市与生活的影响（从媒体报道看）\",\"purpose\":\"解读媒体如何把连日降雨与物价与供应面压力联系起来，并说明可验证的影响\"},{\"section\":\"主体二：对旅行的直接影响（交通、景点、体验）\",\"purpose\":\"根据趋势推断并结合旅行经验，说明旅客会遇到的实际问题\"},{\"section\":\"主体三：如何调整行程与预算（具体建议）\",\"purpose\":\"给出可执行的出行准备、替代行程与省心省钱的建议\"},{\"section\":\"风险与注意事项\",\"purpose\":\"提示观众哪些信息是新闻报道支持的，哪些属于推测并需额外核实\"},{\"section\":\"总结与 CTA\",\"purpose\":\"回顾核心要点，鼓励订阅、评论与关注后续报道\"}]\n\n开场（约20秒钩子）\n当连续多日的阴雨把东京的街景染成湿色，很多原本安排在街头巷尾的计划可能需要重新思考。今天我们用新闻报道为起点，结合旅行实务，聊聊在这波创纪录降雨下该怎样调整行程与预算，让你的旅行不被雨水打乱。\n\n趋势背景：发生了什么\n最近媒体关注了中央东京出现的长时间连续降雨现象。Japan Today 报道提到中央东京曾出现连续多天的降雨纪录，Bloomberg 的分析则把这次气候异常与物价压力联系在一起，指出持续的降雨可能会对城市运行与供给链条带来影响。这里需要强调的是：这两家媒体提供了关于降雨持续性与其可能宏观影响的报道，构成了我们判断和建议的新闻基础。"
+        }
+      },
+      {
+        "json": {
+          "metadata": {
+            "source": "blob",
+            "blobType": "text/plain",
+            "loc": {
+              "lines": {
+                "from": 13,
+                "to": 30
+              }
+            },
+            "content_type": "youtube_long_form_script",
+            "title": "东京创纪录的连日降雨：游客该如何调整行程与预算？",
+            "trend_title": "Tokyo’s Longest Streak of Rain on Record Adds to Price Woes - Bloomberg.com",
+            "trend_url": "https://news.google.com/rss/articles/CBMirwFBVV95cUxPX1lwSWlicjQ4UzMzdU5zVUxoSHJiZk5TRHk2Q2lta3kxXzVQM0dtYjQwXzJMZV9xSDE3V3RfcmI4b3BJakpQOTJOdlNQSjNUeDlnZ3FtM3c0RDZuNU8tVzNfZm5zOU5yZ0JYODRDODVoX00yWm5DeFgtMU1wSzBBWXotU1dDMXhOUlY4Y1NCZmZtZWQ1ZWhwNGZock5HTmIwbXVhVHlydWNTWlpUSHZj?oc=5",
+            "dedupe_key": "tokyo-s-longest-streak-of-rain-on-record-adds-to-price-woes-bloomberg-com",
+            "language": "zh-CN",
+            "target_duration": "5-10 minutes",
+            "script_characters": 1852,
+            "expansion_attempts": 1,
+            "generated_at": "2026-09-29T11:21:31.270Z",
+            "source_urls": "[\"https://news.google.com/rss/articles/CBMirwFBVV95cUxPX1lwSWlicjQ4UzMzdU5zVUxoSHJiZk5TRHk2Q2lta3kxXzVQM0dtYjQwXzJMZV9xSDE3V3RfcmI4b3BJakpQOTJOdlNQSjNUeDlnZ3FtM3c0RDZuNU8tVzNfZm5zOU5yZ0JYODRDODVoX00yWm5DeFgtMU1wSzBBWXotU1dDMXhOUlY4Y1NCZmZtZWQ1ZWhwNGZock5HTmIwbXVhVHlydWNTWlpUSHZj?oc=5\",\"https://news.google.com/rss/articles/CBMitgFBVV95cUxNbndyRm8zRllXekJfSW11bk05Ykp2aW1HV2s0elMxVi1nRmp4NnN0MGM1VmJOVUpEYnVJYVJ3V2lRd2lpcVpWOXBjeXlUM0lGanhGaVdRNXhQckxQMDh5RmRMQjlWYlExX0ROVjNZYmRaaGRTRWNjRml0VXZKN01lZC0tbXZITzl1YTdPdHhEblFhT0QzcHYxTF9MRVk4dmNSS2ozMVJ5MUp2UkNlMzY4X3QtOUU1QQ?oc=5\"]",
+            "fact_check_notes": "直接来源支持的事实：1) Japan Today 报道中央东京出现了最长的连日降雨，报道中提到连续 34 天降雨（来源：Japan Today 链接）。2) Bloomberg 报道把东京创纪录的连续降雨与物价/价格压力的讨论联系在一起，指出降雨可能加剧与价格相关的问题（来源：Bloomberg 链接）。\n\n推断与建议的性质与局限：脚本中关于交通延误、景点受限、供应链受影响以及对旅行预算的具体影响，属于基于常识与旅行经验的合理推断，而非上述新闻对每一项具体影响的逐条统计或官方声明。关于具体的航班/列车停运、景点临时关闭、商品或服务价格具体数值、持续时长或政府发布的应对政策等，若没有来自权威部门或相关企业的即时公告，则为不确定信息，观众在做最终决策时应以当地交通公司、景点官网或政府公告为准。脚本避免使用未验证的具体数字或政策承诺，任何此类数据都需额外核实。"
+          },
+          "pageContent": "趋势背景：发生了什么\n最近媒体关注了中央东京出现的长时间连续降雨现象。Japan Today 报道提到中央东京曾出现连续多天的降雨纪录，Bloomberg 的分析则把这次气候异常与物价压力联系在一起，指出持续的降雨可能会对城市运行与供给链条带来影响。这里需要强调的是：这两家媒体提供了关于降雨持续性与其可能宏观影响的报道，构成了我们判断和建议的新闻基础。\n\n主体一：对城市与生活的影响（从媒体报道看）\n从媒体的观察来看，连续降雨容易引发一系列连锁反应，例如运输受阻、农产品和其他物资的供给波动等。Bloomberg 报道把“长期降雨”与“价格压力”放在同一讨论框架，意在提醒公众：极端天气不是孤立事件，而会通过物流和生产环节影响到城市日常。对于常住居民与经营单位来说，长期潮湿也会带来维护成本与生活不便，这些宏观层面的连带效应值得长期关注。\n\n主体二：对旅行的直接影响（交通、景点、体验）\n对游客而言，最直观的是出行与体验的变化。雨天可能导致公共交通出现时段性的延误或班次调整，部分户外景点的观光体验会被削弱，街头漫步和夜景摄影也会变得更加困难。同时，持续潮湿会影响个人装备与住宿体验，若没有备好防水物品，可能频繁更换衣物、增加清洗负担。需要注意的是，新闻报道确立了降雨的持续性与潜在影响，但具体到某一条线路或某一个景点是否停运，仍需以当地运营方的即时公告为准。\n\n主体三：如何调整行程与预算（具体建议）\n针对这些可能的扰动，我整理了几条可操作的建议：\n1) 安排行程时保留弹性：把博物馆、美术馆、百货与室内体验放进备选日程，把户外漫步安排在短期天气允许的窗口。这样一来，遇到连下几天雨的情形，你仍有充实的替代方案。 \n2) 装备清单更注重防水与快速干燥：轻便的防水外套、抗风伞、可替换的鞋袜、小毛巾或速干布都能显著提升出行舒适度。便携塑料袋或防水收纳袋可用来隔离湿物品，保持行李干爽。 \n3) 实时查证交通与景点状态：出发当天查看JR、地铁与巴士的运行通告，以及景点官网或官方社群平台的最新消息，避免因信息滞后导致不必要的等待或绕行。 \n4) 预算上留有余地：媒体提示降雨可能影响供应与价格波动，因此旅行预算中适当预留应急款与改签费用能够降低被动承担的风险。优先选择允许免费取消或改期的酒店与活动预约，可以把突发天气带来的成本降到最低。 \n\n补充建议：室内替代行程清单\n遇到连续雨天，可以优先考虑以下室内体验：大型博物馆与艺术展、室内市场与地下街、温泉或日式公共浴场、以食物为主题的深度体验（如咖啡馆巡礼、居酒屋小吃探索）以及手工艺工作坊等。雨天反而是深入体验日本室内文化的好机会：人群通常较为分散，许多展馆在安静时段更容易获得沉浸式体验。"
+        }
+      },
+      {
+        "json": {
+          "metadata": {
+            "source": "blob",
+            "blobType": "text/plain",
+            "loc": {
+              "lines": {
+                "from": 29,
+                "to": 47
+              }
+            },
+            "content_type": "youtube_long_form_script",
+            "title": "东京创纪录的连日降雨：游客该如何调整行程与预算？",
+            "trend_title": "Tokyo’s Longest Streak of Rain on Record Adds to Price Woes - Bloomberg.com",
+            "trend_url": "https://news.google.com/rss/articles/CBMirwFBVV95cUxPX1lwSWlicjQ4UzMzdU5zVUxoSHJiZk5TRHk2Q2lta3kxXzVQM0dtYjQwXzJMZV9xSDE3V3RfcmI4b3BJakpQOTJOdlNQSjNUeDlnZ3FtM3c0RDZuNU8tVzNfZm5zOU5yZ0JYODRDODVoX00yWm5DeFgtMU1wSzBBWXotU1dDMXhOUlY4Y1NCZmZtZWQ1ZWhwNGZock5HTmIwbXVhVHlydWNTWlpUSHZj?oc=5",
+            "dedupe_key": "tokyo-s-longest-streak-of-rain-on-record-adds-to-price-woes-bloomberg-com",
+            "language": "zh-CN",
+            "target_duration": "5-10 minutes",
+            "script_characters": 1852,
+            "expansion_attempts": 1,
+            "generated_at": "2026-09-29T11:21:31.270Z",
+            "source_urls": "[\"https://news.google.com/rss/articles/CBMirwFBVV95cUxPX1lwSWlicjQ4UzMzdU5zVUxoSHJiZk5TRHk2Q2lta3kxXzVQM0dtYjQwXzJMZV9xSDE3V3RfcmI4b3BJakpQOTJOdlNQSjNUeDlnZ3FtM3c0RDZuNU8tVzNfZm5zOU5yZ0JYODRDODVoX00yWm5DeFgtMU1wSzBBWXotU1dDMXhOUlY4Y1NCZmZtZWQ1ZWhwNGZock5HTmIwbXVhVHlydWNTWlpUSHZj?oc=5\",\"https://news.google.com/rss/articles/CBMitgFBVV95cUxNbndyRm8zRllXekJfSW11bk05Ykp2aW1HV2s0elMxVi1nRmp4NnN0MGM1VmJOVUpEYnVJYVJ3V2lRd2lpcVpWOXBjeXlUM0lGanhGaVdRNXhQckxQMDh5RmRMQjlWYlExX0ROVjNZYmRaaGRTRWNjRml0VXZKN01lZC0tbXZITzl1YTdPdHhEblFhT0QzcHYxTF9MRVk4dmNSS2ozMVJ5MUp2UkNlMzY4X3QtOUU1QQ?oc=5\"]",
+            "fact_check_notes": "直接来源支持的事实：1) Japan Today 报道中央东京出现了最长的连日降雨，报道中提到连续 34 天降雨（来源：Japan Today 链接）。2) Bloomberg 报道把东京创纪录的连续降雨与物价/价格压力的讨论联系在一起，指出降雨可能加剧与价格相关的问题（来源：Bloomberg 链接）。\n\n推断与建议的性质与局限：脚本中关于交通延误、景点受限、供应链受影响以及对旅行预算的具体影响，属于基于常识与旅行经验的合理推断，而非上述新闻对每一项具体影响的逐条统计或官方声明。关于具体的航班/列车停运、景点临时关闭、商品或服务价格具体数值、持续时长或政府发布的应对政策等，若没有来自权威部门或相关企业的即时公告，则为不确定信息，观众在做最终决策时应以当地交通公司、景点官网或政府公告为准。脚本避免使用未验证的具体数字或政策承诺，任何此类数据都需额外核实。"
+          },
+          "pageContent": "补充建议：室内替代行程清单\n遇到连续雨天，可以优先考虑以下室内体验：大型博物馆与艺术展、室内市场与地下街、温泉或日式公共浴场、以食物为主题的深度体验（如咖啡馆巡礼、居酒屋小吃探索）以及手工艺工作坊等。雨天反而是深入体验日本室内文化的好机会：人群通常较为分散，许多展馆在安静时段更容易获得沉浸式体验。\n\n优点与缺点（旅行者视角）\n优点：雨天游客可能更少，热门室内场所在人少时更容易细细品味；雨天也为摄影提供不同的氛围，用心构图能拍出独特的画面。 \n缺点：频繁改行程会增加协调成本，携带与清理湿物品会消耗时间与精力，且短期内若出现供应受挫，某些服务或商品的可及性可能受影响。\n\n实用小贴士（具体但不虚构）\n- 在日本的便利店或车站周边，常能买到一次性雨具与简易防水用品，作为临时应急方案很实用。 \n- 把当天要穿的替换袜子和袜套放在随身包里，潮湿时换袜能极大提升舒适度。 \n- 使用本地天气雷达和铁路公司推送，可在短时间内判断是否需要调整出行计划。 \n\n风险与注意事项\n在这里再次申明：Japan Today 与 Bloomberg 的报道为脚本提供了关于降雨持续性与可能宏观影响的事实依据；我关于旅行影响与应对措施的建议则基于常识与实务经验，但并非媒体对每项具体影响所作的逐条统计。关于航班、列车停运、景点临时关闭或价格具体变动等，请务必以相关交通公司、景点或政府发布的即时公告为准。\n\n总结与 CTA\n总体而言，这轮被媒体关注的连日降雨是对游览东京时应考虑的天气风险提示。应对的关键在于信息更新、更灵活的行程安排，以及带上合适的防水与快速干燥装备。希望本期内容能帮助你在多雨的东京也能从容出行。如果你有遇过雨天旅行的经历或想知道哪些室内活动值得推荐，欢迎在评论区分享或提问，我会挑选问题在后续视频中进一步讨论。别忘了点赞和订阅，我们下次再见。\n\nFact-check notes: 直接来源支持的事实：1) Japan Today 报道中央东京出现了最长的连日降雨，报道中提到连续 34 天降雨（来源：Japan Today 链接）。2) Bloomberg 报道把东京创纪录的连续降雨与物价/价格压力的讨论联系在一起，指出降雨可能加剧与价格相关的问题（来源：Bloomberg 链接）。"
+        }
+      },
+      {
+        "json": {
+          "metadata": {
+            "source": "blob",
+            "blobType": "text/plain",
+            "loc": {
+              "lines": {
+                "from": 47,
+                "to": 50
+              }
+            },
+            "content_type": "youtube_long_form_script",
+            "title": "东京创纪录的连日降雨：游客该如何调整行程与预算？",
+            "trend_title": "Tokyo’s Longest Streak of Rain on Record Adds to Price Woes - Bloomberg.com",
+            "trend_url": "https://news.google.com/rss/articles/CBMirwFBVV95cUxPX1lwSWlicjQ4UzMzdU5zVUxoSHJiZk5TRHk2Q2lta3kxXzVQM0dtYjQwXzJMZV9xSDE3V3RfcmI4b3BJakpQOTJOdlNQSjNUeDlnZ3FtM3c0RDZuNU8tVzNfZm5zOU5yZ0JYODRDODVoX00yWm5DeFgtMU1wSzBBWXotU1dDMXhOUlY4Y1NCZmZtZWQ1ZWhwNGZock5HTmIwbXVhVHlydWNTWlpUSHZj?oc=5",
+            "dedupe_key": "tokyo-s-longest-streak-of-rain-on-record-adds-to-price-woes-bloomberg-com",
+            "language": "zh-CN",
+            "target_duration": "5-10 minutes",
+            "script_characters": 1852,
+            "expansion_attempts": 1,
+            "generated_at": "2026-09-29T11:21:31.270Z",
+            "source_urls": "[\"https://news.google.com/rss/articles/CBMirwFBVV95cUxPX1lwSWlicjQ4UzMzdU5zVUxoSHJiZk5TRHk2Q2lta3kxXzVQM0dtYjQwXzJMZV9xSDE3V3RfcmI4b3BJakpQOTJOdlNQSjNUeDlnZ3FtM3c0RDZuNU8tVzNfZm5zOU5yZ0JYODRDODVoX00yWm5DeFgtMU1wSzBBWXotU1dDMXhOUlY4Y1NCZmZtZWQ1ZWhwNGZock5HTmIwbXVhVHlydWNTWlpUSHZj?oc=5\",\"https://news.google.com/rss/articles/CBMitgFBVV95cUxNbndyRm8zRllXekJfSW11bk05Ykp2aW1HV2s0elMxVi1nRmp4NnN0MGM1VmJOVUpEYnVJYVJ3V2lRd2lpcVpWOXBjeXlUM0lGanhGaVdRNXhQckxQMDh5RmRMQjlWYlExX0ROVjNZYmRaaGRTRWNjRml0VXZKN01lZC0tbXZITzl1YTdPdHhEblFhT0QzcHYxTF9MRVk4dmNSS2ozMVJ5MUp2UkNlMzY4X3QtOUU1QQ?oc=5\"]",
+            "fact_check_notes": "直接来源支持的事实：1) Japan Today 报道中央东京出现了最长的连日降雨，报道中提到连续 34 天降雨（来源：Japan Today 链接）。2) Bloomberg 报道把东京创纪录的连续降雨与物价/价格压力的讨论联系在一起，指出降雨可能加剧与价格相关的问题（来源：Bloomberg 链接）。\n\n推断与建议的性质与局限：脚本中关于交通延误、景点受限、供应链受影响以及对旅行预算的具体影响，属于基于常识与旅行经验的合理推断，而非上述新闻对每一项具体影响的逐条统计或官方声明。关于具体的航班/列车停运、景点临时关闭、商品或服务价格具体数值、持续时长或政府发布的应对政策等，若没有来自权威部门或相关企业的即时公告，则为不确定信息，观众在做最终决策时应以当地交通公司、景点官网或政府公告为准。脚本避免使用未验证的具体数字或政策承诺，任何此类数据都需额外核实。"
+          },
+          "pageContent": "Fact-check notes: 直接来源支持的事实：1) Japan Today 报道中央东京出现了最长的连日降雨，报道中提到连续 34 天降雨（来源：Japan Today 链接）。2) Bloomberg 报道把东京创纪录的连续降雨与物价/价格压力的讨论联系在一起，指出降雨可能加剧与价格相关的问题（来源：Bloomberg 链接）。\n\n推断与建议的性质与局限：脚本中关于交通延误、景点受限、供应链受影响以及对旅行预算的具体影响，属于基于常识与旅行经验的合理推断，而非上述新闻对每一项具体影响的逐条统计或官方声明。关于具体的航班/列车停运、景点临时关闭、商品或服务价格具体数值、持续时长或政府发布的应对政策等，若没有来自权威部门或相关企业的即时公告，则为不确定信息，观众在做最终决策时应以当地交通公司、景点官网或政府公告为准。脚本避免使用未验证的具体数字或政策承诺，任何此类数据都需额外核实。\nSources: https://news.google.com/rss/articles/CBMirwFBVV95cUxPX1lwSWlicjQ4UzMzdU5zVUxoSHJiZk5TRHk2Q2lta3kxXzVQM0dtYjQwXzJMZV9xSDE3V3RfcmI4b3BJakpQOTJOdlNQSjNUeDlnZ3FtM3c0RDZuNU8tVzNfZm5zOU5yZ0JYODRDODVoX00yWm5DeFgtMU1wSzBBWXotU1dDMXhOUlY4Y1NCZmZtZWQ1ZWhwNGZock5HTmIwbXVhVHlydWNTWlpUSHZj?oc=5 | https://news.google.com/rss/articles/CBMitgFBVV95cUxNbndyRm8zRllXekJfSW11bk05Ykp2aW1HV2s0elMxVi1nRmp4NnN0MGM1VmJOVUpEYnVJYVJ3V2lRd2lpcVpWOXBjeXlUM0lGanhGaVdRNXhQckxQMDh5RmRMQjlWYlExX0ROVjNZYmRaaGRTRWNjRml0VXZKN01lZC0tbXZITzl1YTdPdHhEblFhT0QzcHYxTF9MRVk4dmNSS2ozMVJ5MUp2UkNlMzY4X3QtOUU1QQ?oc=5"
+        }
+      }
+    ]
+  },
+  "connections": {
+    "Daily Trend Research Run": {
+      "main": [
+        [
+          {
+            "node": "Channel & Script Configuration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Channel & Script Configuration": {
+      "main": [
+        [
+          {
+            "node": "Read Travel Trend Feed",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Read Tokyo Trend Feed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Travel Trend Feed": {
+      "main": [
+        [
+          {
+            "node": "Merge Trend Feeds",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Tokyo Trend Feed": {
+      "main": [
+        [
+          {
+            "node": "Merge Trend Feeds",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge Trend Feeds": {
+      "main": [
+        [
+          {
+            "node": "Normalize & Select Trend",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize & Select Trend": {
+      "main": [
+        [
+          {
+            "node": "Build Long-form Script Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Long-form Script Prompt": {
+      "main": [
+        [
+          {
+            "node": "Generate Initial Long-form Script",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Script Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Generate Initial Long-form Script",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Initial Long-form Script": {
+      "main": [
+        [
+          {
+            "node": "Parse Initial Script",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Initial Script": {
+      "main": [
+        [
+          {
+            "node": "Check Script Expansion",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Script Document": {
+      "ai_document": [
+        [
+          {
+            "node": "Store Script in Weaviate",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Long Script for Vector Storage": {
+      "ai_textSplitter": [
+        [
+          {
+            "node": "Load Script Document",
+            "type": "ai_textSplitter",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings Google Gemini": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Store Script in Weaviate",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Expand Script",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Script Expansion": {
+      "main": [
+        [
+          {
+            "node": "Build Expansion Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Final Script Validation & Prepare Document",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Expansion Prompt": {
+      "main": [
+        [
+          {
+            "node": "Expand Script",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Expand Script": {
+      "main": [
+        [
+          {
+            "node": "Parse Expanded Script",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Expanded Script": {
+      "main": [
+        [
+          {
+            "node": "Check Script Expansion",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Final Script Validation & Prepare Document": {
+      "main": [
+        [
+          {
+            "node": "Store Script in Weaviate",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Prepare Telegram Script Messages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Telegram Script Messages": {
+      "main": [
+        [
+          {
+            "node": "Notify Script Stored",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "0d7dd20d-bddf-491a-9d42-bf848ee893c5",
+  "meta": {
+    "instanceId": "23c4d63be1795a3af74f8ce429020b57d01a051407ec8264acca5b2d91df5c23"
+  },
+  "nodeGroups": [],
+  "id": "C1rXwKNV4oms7YR6",
+  "tags": []
+}
