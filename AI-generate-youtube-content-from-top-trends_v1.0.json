@@ -76,13 +76,13 @@
             {
               "id": "5a728ca8-112b-4adc-8950-5cb4308b4f57",
               "name": "telegram_chat_id",
-              "value": "7470192829",
+              "value": "YOUR_TELEGRAM_CHAT_ID",
               "type": "string"
             },
             {
               "id": "2cc806f5-cdf6-4576-b98e-d19c0a84b21f",
               "name": "weaviateCollection",
-              "value": "mingdecluster",
+              "value": "YOUR_WEAVIATE_COLLECTION",
               "type": "string"
             }
           ]
@@ -312,7 +312,7 @@
         "weaviateCollection": {
           "__rl": true,
           "mode": "id",
-          "value": "mingdecluster"
+          "value": "={{ $('Channel & Script Configuration').item.json.weaviateCollection }}"
         },
         "options": {
           "textKey": "summary"
@@ -359,7 +359,7 @@
     },
     {
       "parameters": {
-        "content": "## Test phase: generate and store scripts only\\nGenerates a 5–10 minute Chinese YouTube script from recent travel/Tokyo trends. If the initial script is under 1800 Chinese characters, it is automatically expanded up to two times. Only a final script passing validation is stored in Weaviate `mingdecluster`.\\n\\nNo video rendering, TTS, image generation, YouTube upload, or publishing nodes are included. Workflow is disabled by default.",
+        "content": "## Test phase: generate and store scripts only\\nGenerates a 5–10 minute Chinese YouTube script from recent travel/Tokyo trends. If the initial script is under 1800 Chinese characters, it is automatically expanded up to 3 times (configurable via maxExpansionAttempts). Only a final script passing validation is stored in the configured Weaviate collection.\\n\\nNo video rendering, TTS, image generation, YouTube upload, or publishing nodes are included. Workflow is disabled by default.",
         "width": 1550
       },
       "id": "780528f6-9e6d-42d9-80de-0b85d6c96efc",
@@ -373,7 +373,7 @@
     },
     {
       "parameters": {
-        "content": "## Length policy\\n- Minimum: 1800 Chinese characters\\n- Target: 2500 Chinese characters\\n- Maximum reference: 3200 Chinese characters\\n- Automatic expansion: maximum 2 attempts\\n\\nShort outputs are not stored. If two expansions still cannot reach the minimum, the workflow fails clearly so the original output can be inspected.",
+        "content": "## Length policy\\n- Minimum: 1800 Chinese characters\\n- Target: 2500 Chinese characters\\n- Maximum reference: 3200 Chinese characters\\n- Automatic expansion: maximum 3 attempts (configurable via maxExpansionAttempts)\\n\\nShort outputs are not stored. If the expansion attempts still cannot reach the minimum, the workflow fails clearly so the original output can be inspected.",
         "height": 180,
         "width": 1240
       },

@@ -30,7 +30,7 @@ flowchart TD
     K --> L["Parse Expanded Script<br/>(解析扩写 JSON 并更新字数)"]
     L --> I
     I -->|False: 达标或达上限| N["Final Script Validation & Prepare Document<br/>(终审校验并组装结构化文档)"]
-    N --> O["Store Script in Weaviate<br/>(写入向量库: mingdecluster)"]
+    N --> O["Store Script in Weaviate<br/>(写入动态配置的 Weaviate 集合)"]
     P1["Load Script Document<br/>(加载 summary 与 12 项元数据)"] -.->|ai_document| O
     P2["Split Long Script for Vector Storage<br/>(文本切片: 1200 / overlap 180)"] -.->|ai_textSplitter| P1
     P3["Embeddings Google Gemini<br/>(Gemini 向量模型)"] -.->|ai_embedding| O
@@ -52,7 +52,7 @@ flowchart TD
    - 最低要求 `1800` 中文字符、目标 `2500` 字、参考上限 `3200` 字。
    - 终审节点会强制校验：`script.length >= 1800`、`outline.length >= 4`、`source_urls.length > 0`。若达到最大扩写次数后仍不足最低字数，工作流将显式报错中断，避免劣质或过短文案写入数据库。
 4. **Weaviate 向量化归档**
-   - 使用 `RecursiveCharacterTextSplitter`（`chunkSize: 1200`、`chunkOverlap: 180`）配合 Google Gemini Embeddings 将文案切片并存入 Weaviate 集合 `mingdecluster`，同时附带 12 项完整元数据以便后续检索与去重。
+   - 使用 `RecursiveCharacterTextSplitter`（`chunkSize: 1200`、`chunkOverlap: 180`）配合 Google Gemini Embeddings 将文案切片并存入 `weaviateCollection` 指定的 Weaviate 集合，同时附带 12 项完整元数据以便后续检索与去重。
 5. **Telegram 自动分段推送**
    - 针对 Telegram 单条消息 4096 字符的限制，代码节点会自动将「标题 + 完整文案 + 事实核查说明 + 来源链接」按每段最多 `3500` 字符切分，并自动添加 `第 X/Y 部分` 前缀逐条发送。
 
@@ -110,7 +110,7 @@ flowchart TD
 | `Load Script Document` | `@n8n/n8n-nodes-langchain.documentDefaultDataLoader` | 以 `expressionData` 模式加载终审节点的 `summary` 文本，并注入 12 项元数据（详见下文数据结构）。 |
 | `Split Long Script for Vector Storage` | `@n8n/n8n-nodes-langchain.textSplitterRecursiveCharacterTextSplitter` | 递归字符文本切分器：`chunkSize = 1200`，`chunkOverlap = 180`。 |
 | `Embeddings Google Gemini` | `@n8n/n8n-nodes-langchain.embeddingsGoogleGemini` | 使用 Google Gemini Embedding 模型生成文本向量（需绑定 `googlePalmApi` 凭据）。 |
-| `Store Script in Weaviate` | `@n8n/n8n-nodes-langchain.vectorStoreWeaviate` | 以 `insert` 模式将向量与元数据写入 Weaviate 集合 `mingdecluster`（`textKey: "summary"`，需绑定 `weaviateApi` 凭据）。 |
+| `Store Script in Weaviate` | `@n8n/n8n-nodes-langchain.vectorStoreWeaviate` | 以 `insert` 模式将向量与元数据写入 `Channel & Script Configuration` 中动态配置的 `weaviateCollection` 集合（`textKey: "summary"`，需绑定 `weaviateApi` 凭据）。 |
 
 ### 阶段 7：Telegram 分段推送（并行分支 B）
 
@@ -142,8 +142,8 @@ flowchart TD
 | `targetScriptCharacters` | `2500` | Number | 期望生成的目标中文字符数 |
 | `maximumScriptCharacters` | `3200` | Number | 文案长度参考上限 |
 | `maxExpansionAttempts` | `3` | Number | 最大允许自动扩写次数上限 |
-| `telegram_chat_id` | `7470192829` | String | 接收文案推送的 Telegram Chat ID（**使用前请务必替换为你的 ID**） |
-| `weaviateCollection` | `mingdecluster` | String | 记录在配置中的 Weaviate 集合名称 |
+| `telegram_chat_id` | `YOUR_TELEGRAM_CHAT_ID` | String | 接收文案推送的 Telegram Chat ID（**使用前请替换为你的 ID**） |
+| `weaviateCollection` | `YOUR_WEAVIATE_COLLECTION` | String | 目标 Weaviate 集合名称（`Store Script in Weaviate` 会动态读取此项） |
 
 ---
 
@@ -203,7 +203,7 @@ flowchart TD
 2. **绑定凭据**
    - 依次打开 `OpenAI Script Model`、`Google Gemini Chat Model`、`Embeddings Google Gemini`、`Store Script in Weaviate` 和 `Notify Script Stored`，绑定你自己的 API 凭据。
 3. **修改配置**
-   - 打开 `Channel & Script Configuration` 节点，将 `telegram_chat_id` 替换为你的 Telegram Chat ID，并根据需要调整 `nicheOne`、`nicheTwo` 和字数阈值。
+   - 打开 `Channel & Script Configuration` 节点，将 `telegram_chat_id`（`YOUR_TELEGRAM_CHAT_ID`）和 `weaviateCollection`（`YOUR_WEAVIATE_COLLECTION`）替换为你的实际值，并根据需要调整 `nicheOne`、`nicheTwo` 和字数阈值。
 4. **测试运行**
    - 点击 n8n 画布下方的 **Test workflow** 手动执行一次，观察各节点输出是否正常、Weaviate 是否写入成功以及 Telegram 是否收到分段消息。
 5. **启用定时任务**
@@ -213,6 +213,5 @@ flowchart TD
 
 ## 注意事项
 
-1. **敏感/个人配置替换**：工作流 JSON 中的 `Channel & Script Configuration` 节点默认硬编码了 `telegram_chat_id`（`7470192829`），部署或二次分发前请替换为你自己的 Chat ID 或改用环境变量。
-2. **扩写次数配置差异**：画布上的 `Workflow Scope` 与 `Length & Retry Policy` 便签文字描述为「最多自动扩写 2 次（maximum 2 attempts）」，但节点参数 `maxExpansionAttempts` 实际配置为 `3`（即允许最多 3 次扩写）。如需严格限制为 2 次，可将 `Channel & Script Configuration` 中的 `maxExpansionAttempts` 改为 `2`。
-3. **Weaviate 集合名称硬编码**：`Store Script in Weaviate` 节点目前直接硬编码了集合名称 `mingdecluster`，并未动态引用 `Channel & Script Configuration` 中的 `weaviateCollection` 字段。如果你需要更换 Weaviate 集合名称，请同步修改这两个节点。
+1. **占位符配置替换**：工作流已移除个人 Chat ID 与集合名称的硬编码，运行前请在 `Channel & Script Configuration` 中将 `YOUR_TELEGRAM_CHAT_ID` 和 `YOUR_WEAVIATE_COLLECTION` 替换为实际值（若为自托管 n8n 且已开启环境变量访问，也可将其改为表达式如 `={{ $env.TELEGRAM_CHAT_ID }}` 与 `={{ $env.WEAVIATE_COLLECTION }}`）。
+2. **扩写上限说明**：默认允许最多 `3` 次自动扩写（`maxExpansionAttempts: 3`），画布便签与节点配置已保持一致；若希望减少扩写次数，直接调整 `Channel & Script Configuration` 中的 `maxExpansionAttempts` 即可。
